@@ -1,0 +1,63 @@
+{
+    "name": "zhylon/captcha-laravel",
+    "description": "Laravel integration for server-side verification of Zhylon Captcha tokens.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": ["zhylon", "captcha", "laravel", "verification", "eu-hosted"],
+    "homepage": "https://github.com/Zhylon/zhylon-captcha-laravel",
+    "support": {
+        "issues": "https://github.com/Zhylon/zhylon-captcha-laravel/issues",
+        "source": "https://github.com/Zhylon/zhylon-captcha-laravel"
+    },
+    "authors": [
+        {
+            "name": "Toby Maxham",
+            "homepage": "https://zhylon.net",
+            "role": "Developer"
+        }
+    ],
+    "require": {
+        "php": "^8.2",
+        "illuminate/contracts": "^12.0 || ^13.0",
+        "illuminate/support": "^12.0 || ^13.0",
+        "zhylon/captcha-php": "^1.0"
+    },
+    "require-dev": {
+        "laravel/pint": "^1.30",
+        "orchestra/testbench": "^10.0 || ^11.0",
+        "pestphp/pest": "^3.0"
+    },
+    "autoload": {
+        "psr-4": {
+            "Zhylon\\CaptchaLaravel\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "Zhylon\\CaptchaLaravel\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": [
+            "./vendor/bin/pest tests/"
+        ]
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Zhylon\\CaptchaLaravel\\CaptchaServiceProvider"
+            ],
+            "aliases": {
+                "Captcha": "Zhylon\\CaptchaLaravel\\Facades\\Captcha"
+            }
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
+    "config": {
+        "sort-packages": true,
+        "allow-plugins": {
+            "pestphp/pest-plugin": true
+        }
+    }
+}
