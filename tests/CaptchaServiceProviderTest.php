@@ -2,10 +2,18 @@
 
 use Zhylon\CaptchaPhp\CaptchaClient;
 use Zhylon\CaptchaLaravel\Facades\Captcha;
+use Zhylon\CaptchaPhp\CaptchaProxy as BaseCaptchaProxy;
 
 it('merges the default config', function () {
     expect(config('zcaptcha.verify_url'))->toBe('https://captcha.zhylon.net/captcha/siteverify')
         ->and(config('zcaptcha.timeout'))->toBe(5);
+});
+
+it('disables the proxy routes by default', function () {
+    $defaults = require __DIR__.'/../config/zhylon-captcha.php';
+
+    expect($defaults['proxy']['enabled'])->toBeFalse()
+        ->and($defaults['proxy']['prefix'])->toBe('captcha');
 });
 
 it('binds the captcha client as a singleton', function () {
@@ -15,6 +23,15 @@ it('binds the captcha client as a singleton', function () {
 
     expect($client)->toBeInstanceOf(CaptchaClient::class)
         ->and($this->app->make(CaptchaClient::class))->toBe($client);
+});
+
+it('binds the captcha proxy as a singleton derived from the client', function () {
+    config()->set('zcaptcha.secret_key', 'secret');
+
+    $proxy = $this->app->make(BaseCaptchaProxy::class);
+
+    expect($proxy)->toBeInstanceOf(BaseCaptchaProxy::class)
+        ->and($this->app->make(BaseCaptchaProxy::class))->toBe($proxy);
 });
 
 it('resolves the facade to the captcha client', function () {

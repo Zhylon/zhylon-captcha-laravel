@@ -1,6 +1,8 @@
 # captcha-laravel
 
+[![Latest Stable Version](http://poser.pugx.org/zhylon/captcha-laravel/v)](https://packagist.org/packages/zhylon/captcha-laravel)
 [![Tests](https://github.com/Zhylon/zhylon-captcha-laravel/actions/workflows/tests.yml/badge.svg)](https://github.com/Zhylon/zhylon-captcha-laravel/actions/workflows/tests.yml)
+[![License](http://poser.pugx.org/zhylon/captcha-laravel/license)](https://packagist.org/packages/zhylon/captcha-laravel)
 
 Laravel integration for server-side verification of [Zhylon Captcha](https://captcha.zhylon.net) tokens. Built on top of [zhylon/captcha-php](https://github.com/Zhylon/zhylon-captcha-php).
 
@@ -46,22 +48,69 @@ if (! $result->success) {
 
 Or inject `Zhylon\CaptchaPhp\CaptchaClient` wherever you need it — it's bound as a singleton in the container.
 
+### Self-hosted challenge/verify proxy
+
+If your widget's JS should talk to your own domain instead of `captcha.zhylon.net`
+directly, the package can forward the `captcha/challenge` and `captcha/verify`
+calls for you. It reuses the host already configured via `verify_url`, so no extra
+config is needed, and upstream failures never surface as an exception — you always
+get back a status code and JSON body.
+
+**Fastest option — built-in routes.** Enable them and the package
+registers `GET {prefix}/challenge` and `POST {prefix}/verify` for you, backed
+by `Zhylon\CaptchaLaravel\Http\Controllers\CaptchaProxyController`:
+
+```
+ZHYLON_CAPTCHA_PROXY_ENABLED=true
+```
+
+By default this exposes `GET /captcha/challenge` and `POST /captcha/verify`.
+Adjust the prefix or middleware via config (see below) — e.g. to put them behind
+`throttle` or `api`.
+
+**Manual option — the `CaptchaProxy` facade.** If you want your own route/controller
+(custom path, extra validation, etc.), call the facade directly:
+
+```php
+use Zhylon\CaptchaLaravel\Facades\CaptchaProxy;
+
+Route::get('pow/challenge', function () {
+    $response = CaptchaProxy::challenge(['sitekey' => request()->get('sitekey')]);
+
+    return response()->json($response->body, $response->status);
+});
+
+Route::post('pow/verify', function () {
+    $response = CaptchaProxy::verify(request()->only(['nonce', 'solve_ms', 'token']));
+
+    return response()->json($response->body, $response->status);
+});
+```
+
+Or inject `Zhylon\CaptchaPhp\CaptchaProxy` — it's also bound as a singleton, derived from the same `CaptchaClient`.
+
+Note: `CaptchaProxy::verify()` forwards the proof-of-work `captcha/verify` call (returns a `verification_token`). It is unrelated to `Captcha::verify()` / `CaptchaClient::verify()`, which is the server-side `siteverify` check performed with your secret key.
+
 ### Config
 
-| Key           | Env variable                 | Default                                          | Description                     |
-|---------------|-------------------------------|---------------------------------------------------|----------------------------------|
-| `site_key`    | `ZHYLON_CAPTCHA_SITE_KEY`     | —                                                   | Your Zhylon Captcha site key     |
-| `secret_key`  | `ZHYLON_CAPTCHA_SECRET_KEY`   | —                                                   | Your Zhylon Captcha secret key   |
-| `verify_url`  | `ZHYLON_CAPTCHA_VERIFY_URL`   | `https://captcha.zhylon.net/captcha/siteverify`     | Verification endpoint            |
-| `timeout`     | `ZHYLON_CAPTCHA_TIMEOUT`      | `5`                                                  | Request timeout in seconds       |
+| Key                | Env variable                   | Default                                         | Description                                        |
+|--------------------|--------------------------------|-------------------------------------------------|----------------------------------------------------|
+| `site_key`         | `ZHYLON_CAPTCHA_SITE_KEY`      | —                                               | Your Zhylon Captcha site key                       |
+| `secret_key`       | `ZHYLON_CAPTCHA_SECRET_KEY`    | —                                               | Your Zhylon Captcha secret key                     |
+| `verify_url`       | `ZHYLON_CAPTCHA_VERIFY_URL`    | `https://captcha.zhylon.net/captcha/siteverify` | Verification endpoint                              |
+| `timeout`          | `ZHYLON_CAPTCHA_TIMEOUT`       | `5`                                             | Request timeout in seconds                         |
+| `proxy.enabled`    | `ZHYLON_CAPTCHA_PROXY_ENABLED` | `false`                                         | Registers the built-in `challenge`/`verify` routes |
+| `proxy.prefix`     | `ZHYLON_CAPTCHA_PROXY_PREFIX`  | `captcha`                                       | Route prefix for the built-in proxy routes         |
+| `proxy.middleware` | —                              | `['api']`                                       | Middleware applied to the built-in proxy routes    |
+| `proxy.timeout`    | `ZHYLON_CAPTCHA_PROXY_TIMEOUT` | `5`                                             | Timeout for the forwarded challenge/verify calls   |
 
 ### `CaptchaResult`
 
-| Property   | Type      | Description                                                     |
-|------------|-----------|-------------------------------------------------------------------|
-| `success`  | `bool`    | Whether verification succeeded                                    |
-| `reason`   | `?string` | `invalid_token`, `config_error`, or `network_error` on failure    |
-| `message`  | `?string` | Human-readable explanation                                        |
+| Property  | Type      | Description                                                    |
+|-----------|-----------|----------------------------------------------------------------|
+| `success` | `bool`    | Whether verification succeeded                                 |
+| `reason`  | `?string` | `invalid_token`, `config_error`, or `network_error` on failure |
+| `message` | `?string` | Human-readable explanation                                     |
 
 Use `$result->isTechnicalFailure()` to distinguish infrastructure problems (`config_error`, `network_error`) from a genuinely invalid token.
 
