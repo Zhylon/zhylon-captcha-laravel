@@ -16,7 +16,8 @@ class CaptchaServiceProvider extends ServiceProvider
 
         $this->app->singleton(CaptchaClient::class, function () {
             return new CaptchaClient(
-                secretKey: config('zcaptcha.secret_key'),
+                // Empty instead of null, so a missing key gives a config_error result.
+                secretKey: (string) config('zcaptcha.secret_key'),
                 verifyUrl: config('zcaptcha.verify_url'),
                 timeout: config('zcaptcha.timeout'),
             );
@@ -33,7 +34,7 @@ class CaptchaServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->publishes([
-            __DIR__.'/../config/zhylon-captcha.php' => config_path('zhylon-captcha.php'),
+            __DIR__.'/../config/zhylon-captcha.php' => config_path('zcaptcha.php'),
         ], 'config');
 
         if (config('zcaptcha.proxy.enabled')) {

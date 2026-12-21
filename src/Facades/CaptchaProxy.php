@@ -6,8 +6,8 @@ use Illuminate\Support\Facades\Facade;
 use Zhylon\CaptchaPhp\CaptchaProxy as BaseCaptchaProxy;
 
 /**
- * @method static \Zhylon\CaptchaPhp\CaptchaProxyResponse challenge(array $params = [])
- * @method static \Zhylon\CaptchaPhp\CaptchaProxyResponse verify(array $params = [])
+ * @method static \Zhylon\CaptchaPhp\CaptchaProxyResponse challenge(array $params = [], array $headers = [])
+ * @method static \Zhylon\CaptchaPhp\CaptchaProxyResponse verify(array $params = [], array $headers = [])
  */
 class CaptchaProxy extends Facade
 {
