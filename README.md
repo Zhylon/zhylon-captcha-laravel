@@ -23,6 +23,8 @@ Publish the config file:
 php artisan vendor:publish --tag=config
 ```
 
+This creates `config/zcaptcha.php`.
+
 Set your secret key in `.env`:
 
 ```
@@ -37,7 +39,7 @@ Via the `Captcha` facade:
 ```php
 use Zhylon\CaptchaLaravel\Facades\Captcha;
 
-$result = Captcha::verify($request->input('captcha_token'));
+$result = Captcha::verify($request->input('pow_captcha_token'));
 
 if (! $result->success) {
     // $result->reason is one of: invalid_token, config_error, network_error
@@ -68,24 +70,43 @@ By default this exposes `GET /captcha/challenge` and `POST /captcha/verify`.
 Adjust the prefix or middleware via config (see below) — e.g. to put them behind
 `throttle` or `api`.
 
-**Manual option — the `CaptchaProxy` facade.** If you want your own route/controller
-(custom path, extra validation, etc.), call the facade directly:
+Then point the widget at them with `data-endpoint="/captcha"`.
+
+**Own paths — use the packaged controller.** It forwards the right fields and headers for you:
 
 ```php
+use Zhylon\CaptchaLaravel\Http\Controllers\CaptchaProxyController;
+
+Route::get('pow/challenge', [CaptchaProxyController::class, 'challenge']);
+Route::post('pow/verify', [CaptchaProxyController::class, 'verify']);
+```
+
+Routes in `routes/web.php` are CSRF protected and the widget sends no CSRF token, so
+put them in `routes/api.php` or exclude the verify path.
+
+**Manual option — the `CaptchaProxy` facade.** For full control, pass the widget's
+fields and the visitor's `Origin`/`Referer` yourself. Without them the API answers
+`403 Domain not allowed` for sites with allowed domains:
+
+```php
+use Illuminate\Http\Request;
 use Zhylon\CaptchaLaravel\Facades\CaptchaProxy;
 
-Route::get('pow/challenge', function () {
-    $response = CaptchaProxy::challenge(['sitekey' => request()->get('sitekey')]);
-
-    return response()->json($response->body, $response->status);
-});
-
-Route::post('pow/verify', function () {
-    $response = CaptchaProxy::verify(request()->only(['nonce', 'solve_ms', 'token']));
+Route::post('pow/verify', function (Request $request) {
+    $response = CaptchaProxy::verify(
+        $request->only(['payload', 'solve_ms', 'meta']),
+        [
+            'Origin'     => $request->header('Origin'),
+            'Referer'    => $request->header('Referer'),
+            'User-Agent' => $request->userAgent(),
+        ],
+    );
 
     return response()->json($response->body, $response->status);
 });
 ```
+
+`CaptchaProxy::challenge()` works the same way with the query fields `sitekey` and `v`.
 
 Or inject `Zhylon\CaptchaPhp\CaptchaProxy` — it's also bound as a singleton, derived from the same `CaptchaClient`.
 
@@ -113,6 +134,11 @@ Note: `CaptchaProxy::verify()` forwards the proof-of-work `captcha/verify` call 
 | `message` | `?string` | Human-readable explanation                                     |
 
 Use `$result->isTechnicalFailure()` to distinguish infrastructure problems (`config_error`, `network_error`) from a genuinely invalid token.
+
+## Upgrading from 1.1
+
+- Version 1.1 cannot proxy widget 3.x. The built-in proxy routes work again after the update. If you call the `CaptchaProxy` facade yourself, add the fields and headers shown above.
+- The config file is now published as `config/zcaptcha.php`. A `config/zhylon-captcha.php` from an earlier version was never read: rename it to `config/zcaptcha.php` to use it, or delete it.
 
 ## Testing
 

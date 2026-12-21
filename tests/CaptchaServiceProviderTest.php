@@ -46,7 +46,14 @@ it('resolves the facade to the captcha client', function () {
 it('publishes the config file', function () {
     $this->artisan('vendor:publish', ['--tag' => 'config'])->run();
 
-    expect(file_exists(config_path('zhylon-captcha.php')))->toBeTrue();
+    // The file name has to match the config key, otherwise Laravel loads it under a key nobody reads.
+    expect(file_exists(config_path('zcaptcha.php')))->toBeTrue();
 
-    @unlink(config_path('zhylon-captcha.php'));
+    @unlink(config_path('zcaptcha.php'));
+});
+
+it('reports a missing secret key as a config error', function () {
+    config()->set('zcaptcha.secret_key', null);
+
+    expect(Captcha::verify('some-token')->reason)->toBe('config_error');
 });

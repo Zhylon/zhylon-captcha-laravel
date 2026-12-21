@@ -51,3 +51,57 @@ it('resolves the proxy facade to the same forwarding behaviour', function () {
     expect($response->status)->toBe(200)
         ->and($response->body)->toBe(['token' => 'abc']);
 });
+
+it('forwards everything widget 3.x sends', function () {
+    $calls = [];
+    $this->app->instance(CaptchaProxy::class, new CaptchaProxy(transport: function (string $method, string $url, array $params, int $timeout, array $headers) use (&$calls) {
+        $calls[] = compact('params', 'headers');
+
+        return ['status' => 200, 'body' => '{}', 'errno' => 0];
+    }));
+
+    $body = [
+        'payload'  => ['challenge' => ['parameters' => ['cost' => 1000]], 'solution' => ['counter' => 42, 'derivedKey' => 'ff']],
+        'solve_ms' => 12,
+        'meta'     => ['version' => '3.0.0', 'interacted' => true],
+    ];
+    $headers = ['Origin' => 'https://example.com', 'User-Agent' => 'Browser', 'Cookie' => 'session=secret'];
+
+    $this->getJson('/captcha/challenge?v=3.0.0&sitekey=abc', $headers)->assertOk();
+    $this->postJson('/captcha/verify', $body, $headers)->assertOk();
+
+    $forwarded = ['Origin' => 'https://example.com', 'User-Agent' => 'Browser'];
+
+    expect($calls[0]['params'])->toEqual(['v' => '3.0.0', 'sitekey' => 'abc'])
+        ->and($calls[0]['headers'])->toBe($forwarded)
+        ->and($calls[1]['params'])->toBe($body)
+        ->and($calls[1]['headers'])->toBe($forwarded);
+});
+
+it('uses its own host as origin only for same-origin requests without origin and referer', function (array $headers, ?string $origin) {
+    $captured = null;
+    $this->app->instance(CaptchaProxy::class, new CaptchaProxy(transport: function (string $method, string $url, array $params, int $timeout, array $headers) use (&$captured) {
+        $captured = $headers;
+
+        return ['status' => 200, 'body' => '{}', 'errno' => 0];
+    }));
+
+    $this->getJson('https://shop.example.com/captcha/challenge', $headers)->assertOk();
+
+    expect($captured['Origin'] ?? null)->toBe($origin);
+})->with([
+    'same-origin'              => [['Sec-Fetch-Site' => 'same-origin'], 'https://shop.example.com'],
+    'cross-site'               => [['Sec-Fetch-Site' => 'cross-site'], null],
+    'unknown'                  => [[], null],
+    'same-origin with referer' => [['Sec-Fetch-Site' => 'same-origin', 'Referer' => 'https://shop.example.com/contact'], null],
+]);
+
+it('relays the rate limit answer the widget needs', function () {
+    $this->app->instance(CaptchaProxy::class, new CaptchaProxy(
+        transport: fn () => ['status' => 429, 'body' => json_encode(['error' => 'rate_limited', 'retry_after' => 60]), 'errno' => 0]
+    ));
+
+    $this->getJson('/captcha/challenge')
+        ->assertStatus(429)
+        ->assertExactJson(['error' => 'rate_limited', 'retry_after' => 60]);
+});
