@@ -11,7 +11,7 @@ Laravel integration for server-side verification of [Zhylon Captcha](https://cap
 
 ## Requirements
 
-- PHP 8.2+
+- PHP 8.3+
 - Laravel 12.x or 13.x
 - A site key and secret key from the [Zhylon Captcha dashboard](https://captcha.zhylon.net/dashboard)
 
@@ -167,8 +167,16 @@ Use `$result->isTechnicalFailure()` to distinguish infrastructure problems (`con
 
 ## Security
 
+Please review [our security policy](SECURITY.md) on how to report security vulnerabilities — in short: use GitHub's private vulnerability reporting or mail [security@zhylon.net](mailto:security@zhylon.net), not the issue tracker.
+
+Please also note:
+
 - Keep the secret key in `.env`. Only the site key belongs in your HTML.
 - `$result->message` can contain technical details such as curl errors. Log it, but do not show it to visitors.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
 
 ## Testing
 
